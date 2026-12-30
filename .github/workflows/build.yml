@@ -1,0 +1,40 @@
+name: Build KASLRProbe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build app
+        run: >-
+          xcodebuild
+          -project KASLRProbe.xcodeproj
+          -scheme KASLRProbe
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build/DerivedData
+          CODE_SIGNING_ALLOWED=NO
+          clean build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          mkdir -p build/Payload artifacts
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/KASLRProbe.app build/Payload/
+          ditto -c -k --sequesterRsrc --keepParent build/Payload artifacts/KASLRProbe-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KASLRProbe-unsigned
+          path: artifacts/KASLRProbe-unsigned.ipa
+          if-no-files-found: error
